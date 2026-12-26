@@ -40,9 +40,11 @@
 The diagram below is a **proposed circuit-design reference** — **not** the final assembled device. Current development runs over **USB power only** (`power_source: "USB"` in firmware; no battery percentage reported yet).
 
 <div align="center">
-  <img src="./docs/proposed-circuit-diagram.png" alt="Proposed CareBeacon circuit design (work in progress)" width="85%">
+  <a href="https://github.com/sanskarGupta23/CareBeacon/blob/main/docs/proposed-circuit-diagram.png">
+    <img src="https://raw.githubusercontent.com/sanskarGupta23/CareBeacon/main/docs/proposed-circuit-diagram.png" alt="Proposed CareBeacon circuit design (work in progress)" width="100%">
+  </a>
   <br/>
-  <sub><em>Proposed circuit reference — 18650/BMS/buck stage, OLED, and DHT22 assembly are still in progress.</em></sub>
+  <sub><em>Proposed circuit reference (click to open full resolution) — 18650/BMS/buck stage, OLED, and DHT22 assembly are still in progress.</em></sub>
 </div>
 
 Planned hardware components:
