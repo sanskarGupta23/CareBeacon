@@ -1,0 +1,28 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "devices": {
+      "device_001": {
+        ".read": "auth != null && auth.uid === 'PASTE_CAREGIVER_UID_HERE'",
+        "profile": {
+          ".write": "auth != null && auth.uid === '6Lkyw7jcUHc1BcxSlYlhxAYs1Sf1'"
+        },
+        "gps": {
+          ".write": "auth != null && auth.uid === '6Lkyw7jcUHc1BcxSlYlhxAYs1Sf1'"
+        },
+        "data": {
+          ".write": "auth != null && auth.uid === '6Lkyw7jcUHc1BcxSlYlhxAYs1Sf1'"
+        },
+        "status": {
+          ".write": "auth != null && auth.uid === '6Lkyw7jcUHc1BcxSlYlhxAYs1Sf1'"
+        },
+        "location_history": {
+          "$entry": {
+            ".write": "auth != null && auth.uid === '6Lkyw7jcUHc1BcxSlYlhxAYs1Sf1'"
+          }
+        }
+      }
+    }
+  }
+}

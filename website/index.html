@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#050912" />
+  <meta name="description" content="CareBeacon — a calm, connected caregiver view." />
+  <title>CareBeacon — Connected Care</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="ico-atmo" viewBox="0 0 48 48"><path d="M3 36a41 41 0 0 1 42 0"/><path d="M11 36a29 29 0 0 1 26 0" opacity=".55"/><path d="M24 6v8M12 13l4 5M36 13l-4 5" opacity=".7"/></symbol>
+    <symbol id="ico-env" viewBox="0 0 48 48"><path d="M17 9a4 4 0 0 1 8 0v18.5a8 8 0 1 1-8 0z"/><path d="M21 24v8"/><path d="M36 13c-3 4-5.500 6.500-5.500 9.500a5.500 5.500 0 0 0 11 0c0-3-2.500-5.500-5.500-9.500z" opacity=".8"/></symbol>
+    <symbol id="ico-loc" viewBox="0 0 48 48"><circle cx="24" cy="24" r="11"/><circle cx="24" cy="24" r="3"/><path d="M24 4v9M24 35v9M4 24h9M35 24h9"/></symbol>
+    <symbol id="ico-conn" viewBox="0 0 48 48"><circle cx="24" cy="37" r="2.500"/><path d="M18.500 31a11 11 0 0 1 11 0"/><path d="M13 25a19 19 0 0 1 22 0" opacity=".8"/><path d="M7.500 19a27 27 0 0 1 33 0" opacity=".55"/></symbol>
+    <symbol id="ico-act" viewBox="0 0 48 48"><path d="M3 27h10l5-15 8 28 6-19 3 6h10"/></symbol>
+  </svg>
+
+  <div class="boot" id="boot" aria-hidden="true">
+    <div class="boot-core">
+      <span class="brand-symbol" aria-hidden="true"><span></span><i></i></span>
+      <div class="boot-word">care<span class="brand-accent">beacon</span></div>
+      <div class="boot-bar"><i></i></div>
+      <ul class="boot-lines">
+        <li class="boot-line">Waking the beacon</li>
+        <li class="boot-line">Aligning Earth</li>
+        <li class="boot-line">Listening for the wearable</li>
+      </ul>
+    </div>
+    <span class="boot-skip">Press any key to skip</span>
+  </div>
+  <div class="film" aria-hidden="true"></div>
+
+  <canvas class="space-canvas" id="spaceCanvas" aria-hidden="true"></canvas>
+
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#home" aria-label="CareBeacon home">
+        <span class="brand-symbol" aria-hidden="true"><span></span><i></i></span>
+        <span>care<span class="brand-accent">beacon</span></span>
+      </a>
+
+      <button class="device-status" id="connectButton" type="button" aria-label="Connect caregiver account">
+        <span class="status-led" id="statusLed"></span>
+        <span id="statusText">CONNECT DEVICE</span>
+        <span class="status-arrow" aria-hidden="true">↗</span>
+      </button>
+    </header>
+
+    <section class="hero" id="home">
+      <div class="hero-copy">
+        <div class="micro-label"><span class="micro-line"></span> YOUR PRIVATE CARE SPACE</div>
+        <h1><span id="greetingText">Good evening,</span><br /><em id="greetingName">Sanskar</em><span class="greeting-period">.</span></h1>
+        <p class="hero-subtitle" id="heroSubtitle">A little more peace of mind, wherever they go.</p>
+        <div class="hero-status-line">
+          <span class="status-pulse"></span>
+          <span id="heroDeviceStatus">Your wearable is waiting to connect.</span>
+        </div>
+      </div>
+
+      <div class="globe-wrap" aria-label="Interactive Earth visualization">
+        <div class="glow-halo"></div>
+        <div class="orbit orbit-one"></div>
+        <div class="orbit orbit-two"></div>
+        <div id="globeViz" class="globe-viz" role="img" aria-label="Interactive glowing Earth. Rotate by dragging; zoom is disabled."></div>
+        <div class="globe-caption"><span class="caption-dot"></span><span id="globeCaption">GLOBAL VIEW · AWAITING LOCATION</span></div>
+        <div class="location-marker-legend" id="locationLegend" hidden><span></span><b id="locationLegendText">DEVICE LOCATION</b></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="depth-rail" id="depthRail" aria-label="Scroll sections">
+    <a href="#atmosphere" data-target="atmosphere"><b><svg class="ico" aria-hidden="true"><use href="#ico-atmo"/></svg></b><span>Atmosphere</span></a>
+    <a href="#environment" data-target="environment"><b><svg class="ico" aria-hidden="true"><use href="#ico-env"/></svg></b><span>Environment</span></a>
+    <a href="#location" data-target="location"><b><svg class="ico" aria-hidden="true"><use href="#ico-loc"/></svg></b><span>Location</span></a>
+    <a href="#connection" data-target="connection"><b><svg class="ico" aria-hidden="true"><use href="#ico-conn"/></svg></b><span>Connection</span></a>
+    <a href="#activity" data-target="activity"><b><svg class="ico" aria-hidden="true"><use href="#ico-act"/></svg></b><span>Activity</span></a>
+  </nav>
+
+  <div class="space-journey" id="journey">
+    <div class="thread" id="thread" aria-hidden="true"><i class="thread-fill"></i><i class="thread-head"></i></div>
+
+    <!-- A · Leaving the atmosphere -->
+    <section class="j-section atmosphere" id="atmosphere" aria-labelledby="atmoTitle">
+      <div class="atmo-limb" aria-hidden="true"></div>
+      <div class="atmo-streaks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="j-inner atmo-inner">
+        <p class="sec-tag parallax" data-from="rise" style="--depth:30"><span class="sec-ico"><svg class="ico" aria-hidden="true"><use href="#ico-atmo"/></svg></span> Leaving the atmosphere</p>
+        <h2 id="atmoTitle" class="atmo-title parallax" data-from="rise" style="--depth:70">Past the glow,<br />the signal gets quieter.</h2>
+        <p class="atmo-lede parallax" data-from="rise" style="--depth:46">Out here the wearable’s readings arrive one layer at a time. Scroll on to see what it senses, where it is, how it is connected and what changed recently.</p>
+        <ol class="layer-list" data-from="rise" aria-label="What is ahead">
+          <li><b><svg class="ico" aria-hidden="true"><use href="#ico-env"/></svg></b> Environment</li>
+          <li><b><svg class="ico" aria-hidden="true"><use href="#ico-loc"/></svg></b> Location</li>
+          <li><b><svg class="ico" aria-hidden="true"><use href="#ico-conn"/></svg></b> Connection</li>
+          <li><b><svg class="ico" aria-hidden="true"><use href="#ico-act"/></svg></b> Activity</li>
+        </ol>
+        <div class="scroll-cue" aria-hidden="true"><span></span></div>
+      </div>
+    </section>
+
+    <!-- B · Live environment -->
+    <section class="j-section" id="environment" aria-labelledby="envTitle">
+      <div class="j-inner">
+        <header class="sec-head parallax" data-from="rise" style="--depth:26">
+          <span class="sec-ico big" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#ico-env"/></svg></span>
+          <div>
+            <p class="sec-tag">Live environment</p>
+            <h2 id="envTitle">The air around them</h2>
+            <p class="sec-note" id="envUpdated">No sensor reading yet.</p>
+            <span class="demo-data-badge" id="demoDataBadge" hidden>DEMO DATA · NOT A SENSOR READING</span>
+          </div>
+        </header>
+
+        <div class="j-grid env-grid">
+          <article class="panel metric-panel metric-temp" id="tempPanel" data-from="left">
+            <header class="panel-head"><span class="panel-icon">◈</span><h3>Temperature</h3><span class="chip" id="tempChip">Waiting</span></header>
+            <div class="metric-body">
+              <div class="metric-readout">
+                <strong class="metric-number"><span id="temperatureValue">—</span><small>°C</small></strong>
+                <span class="reading-note" id="temperatureNote">Waiting for DHT22</span>
+              </div>
+              <svg class="gauge" viewBox="0 0 160 100" aria-hidden="true">
+                <defs><linearGradient id="gradTemp" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#00eaff"/><stop offset="1" stop-color="#ffba52"/></linearGradient></defs>
+                <path class="gauge-track" d="M 16 84 A 64 64 0 0 1 144 84" pathLength="100"/>
+                <path class="gauge-fill" id="tempGauge" d="M 16 84 A 64 64 0 0 1 144 84" pathLength="100" stroke="url(#gradTemp)"/>
+                <text x="16" y="98" class="gauge-label" text-anchor="middle">0°</text>
+                <text x="144" y="98" class="gauge-label" text-anchor="middle">50°</text>
+              </svg>
+            </div>
+            <footer class="metric-foot">
+              <svg class="spark" viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true"><polyline id="tempSpark" points=""/></svg>
+              <span id="tempSparkNote">Trend appears after two readings</span>
+            </footer>
+          </article>
+
+          <article class="panel metric-panel metric-hum" id="humPanel" data-from="right">
+            <header class="panel-head"><span class="panel-icon">◌</span><h3>Humidity</h3><span class="chip" id="humChip">Waiting</span></header>
+            <div class="metric-body">
+              <div class="metric-readout">
+                <strong class="metric-number"><span id="humidityValue">—</span><small>%</small></strong>
+                <span class="reading-note" id="humidityNote">Waiting for DHT22</span>
+              </div>
+              <svg class="gauge" viewBox="0 0 160 100" aria-hidden="true">
+                <defs><linearGradient id="gradHum" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#2a83ff"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs>
+                <path class="gauge-track" d="M 16 84 A 64 64 0 0 1 144 84" pathLength="100"/>
+                <path class="gauge-fill" id="humGauge" d="M 16 84 A 64 64 0 0 1 144 84" pathLength="100" stroke="url(#gradHum)"/>
+                <text x="16" y="98" class="gauge-label" text-anchor="middle">0%</text>
+                <text x="144" y="98" class="gauge-label" text-anchor="middle">100%</text>
+              </svg>
+            </div>
+            <footer class="metric-foot">
+              <svg class="spark" viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true"><polyline id="humSpark" points=""/></svg>
+              <span id="humSparkNote">Trend appears after two readings</span>
+            </footer>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- C · Location intelligence -->
+    <section class="j-section" id="location" aria-labelledby="locTitle">
+      <div class="j-inner">
+        <header class="sec-head parallax" data-from="rise" style="--depth:26">
+          <span class="sec-ico big" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#ico-loc"/></svg></span>
+          <div>
+            <p class="sec-tag">Location intelligence</p>
+            <h2 id="locTitle">Where the signal lands</h2>
+            <p class="sec-note">The latest position from the wearable, and how it was found.</p>
+          </div>
+        </header>
+
+        <article class="panel location-panel" id="locationPanel" data-from="depth">
+          <div class="loc-lens" id="locLens">
+            <svg viewBox="0 0 320 320" role="img" aria-label="Globe grid centred on the device’s latest position">
+              <defs>
+                <radialGradient id="lensBody" cx="42%" cy="38%" r="70%">
+                  <stop offset="0" stop-color="#0e2c4d"/><stop offset=".62" stop-color="#071426"/><stop offset="1" stop-color="#030710"/>
+                </radialGradient>
+                <radialGradient id="lensRim" cx="50%" cy="50%" r="50%">
+                  <stop offset=".86" stop-color="rgba(0,200,255,0)"/><stop offset=".97" stop-color="rgba(0,200,255,.4)"/><stop offset="1" stop-color="rgba(120,120,255,.15)"/>
+                </radialGradient>
+                <clipPath id="lensClip"><circle cx="160" cy="160" r="140"/></clipPath>
+              </defs>
+              <circle cx="160" cy="160" r="150" fill="url(#lensRim)" opacity=".85"/>
+              <circle cx="160" cy="160" r="140" fill="url(#lensBody)"/>
+              <g clip-path="url(#lensClip)">
+                <g id="lensLand" class="lens-land"></g>
+                <g id="lensGrid" class="lens-grid"></g>
+                <g class="lens-sweep"><path d="M160 160 L160 20 A140 140 0 0 1 238 44 Z"/></g>
+              </g>
+              <circle cx="160" cy="160" r="140" class="lens-edge"/>
+              <g id="lensMarker" class="lens-marker" style="display:none">
+                <circle class="lens-ring r1" cx="160" cy="160" r="9"/>
+                <circle class="lens-ring r2" cx="160" cy="160" r="9"/>
+                <circle class="lens-dot" cx="160" cy="160" r="4.5"/>
+                <path class="lens-cross" d="M160 128v18M160 174v18M128 160h18M174 160h18"/>
+              </g>
+              <text x="160" y="164" class="lens-wait" id="lensWait" text-anchor="middle">AWAITING FIX</text>
+            </svg>
+          </div>
+
+          <div class="loc-info">
+            <div class="loc-head">
+              <span class="source-badge" id="locBadge">No fix yet</span>
+              <span class="loc-live" id="locLive"></span>
+            </div>
+            <h3 id="locationSourceValue">Awaiting a fix</h3>
+            <p class="loc-coords" id="locCoords">No coordinates received yet</p>
+            <p class="loc-place" id="locPlace" hidden></p>
+            <p class="reading-note" id="locationNote">Waiting for location fix</p>
+
+            <dl class="loc-facts">
+              <div><dt>Positioning method</dt><dd id="locMethod">—</dd></div>
+              <div><dt>Accuracy</dt><dd id="locAccuracy">—</dd></div>
+              <div><dt>Last location update</dt><dd id="locUpdated">—</dd></div>
+            </dl>
+
+            <div class="loc-actions">
+              <button class="ghost-btn" id="viewOnEarth" type="button" disabled>Show on the globe <span aria-hidden="true">↑</span></button>
+              <button class="ghost-btn" id="copyCoords" type="button" disabled>Copy coordinates</button>
+              <a class="ghost-btn" id="openMaps" aria-disabled="true">Open in Maps <span aria-hidden="true">↗</span></a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- D · Device connection -->
+    <section class="j-section" id="connection" aria-labelledby="connTitle">
+      <div class="j-inner">
+        <header class="sec-head parallax" data-from="rise" style="--depth:26">
+          <span class="sec-ico big" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#ico-conn"/></svg></span>
+          <div>
+            <p class="sec-tag">Device connection</p>
+            <h2 id="connTitle">Link status</h2>
+            <p class="sec-note">From the wearable, over LTE, into Firebase.</p>
+          </div>
+        </header>
+
+        <article class="panel link-panel" id="connectionCard" data-from="up">
+          <div class="link-diagram" id="linkDiagram" aria-hidden="true">
+            <div class="ld-node"><i>◉</i><span>Wearable</span></div>
+            <div class="ld-seg"></div>
+            <div class="ld-node"><i>⌁</i><span>LTE</span></div>
+            <div class="ld-seg"></div>
+            <div class="ld-node"><i>◇</i><span>Firebase</span></div>
+            <div class="ld-seg"></div>
+            <div class="ld-node"><i>◈</i><span>Dashboard</span></div>
+          </div>
+
+          <div class="wearer-profile-strip" id="wearerProfile">
+            <div><span>WEARER</span><strong id="wearerName">Not configured</strong></div>
+            <div><span>REGISTERED PLACE</span><strong id="wearerPlace">Not configured</strong></div>
+            <div><span>EMERGENCY CONTACT</span><strong id="wearerContact">Not configured</strong></div>
+            <div><span>POWER SOURCE</span><strong id="wearerPower">USB</strong></div>
+          </div>
+
+          <div class="link-tiles">
+            <div class="tile" id="tileNetwork">
+              <span class="tile-k">LTE network</span>
+              <strong id="netStatus">Not reported</strong>
+              <span class="reading-note" id="netDetail">The wearable has not sent LTE status.</span>
+            </div>
+            <div class="tile" id="tileSignal">
+              <span class="tile-k">Signal strength</span>
+              <div class="sig-row">
+                <span class="sig-bars" id="sigBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                <strong id="signalValue">—</strong>
+              </div>
+              <span class="reading-note" id="signalLabel">Not reported</span>
+            </div>
+            <div class="tile" id="tileDevice">
+              <span class="tile-k">Device state</span>
+              <div class="state-row"><span class="connection-orb" id="connectionOrb" aria-hidden="true"></span><strong id="connectionValue">Offline</strong></div>
+              <span class="reading-note" id="connectionNote">Waiting for the wearable.</span>
+            </div>
+            <div class="tile" id="tileSync">
+              <span class="tile-k">Last Firebase update</span>
+              <strong id="lastSync">NO LIVE DATA</strong>
+              <span class="reading-note" id="lastReceived">Nothing received on this page yet.</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- E · Recent activity -->
+    <section class="j-section" id="activity" aria-labelledby="actTitle">
+      <div class="j-inner">
+        <header class="sec-head parallax" data-from="rise" style="--depth:26">
+          <span class="sec-ico big" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#ico-act"/></svg></span>
+          <div>
+            <p class="sec-tag">Recent activity</p>
+            <h2 id="actTitle">What just changed</h2>
+            <p class="sec-note">Only real reports from the wearable. Nothing is simulated.</p>
+          </div>
+        </header>
+
+        <article class="panel activity-panel" data-from="left">
+          <div class="act-tools">
+            <div class="filters" role="group" aria-label="Filter activity">
+              <button type="button" class="filter on" data-filter="all" aria-pressed="true">All <b id="cnt-all">0</b></button>
+              <button type="button" class="filter" data-filter="location" aria-pressed="false">Location <b id="cnt-location">0</b></button>
+              <button type="button" class="filter" data-filter="connection" aria-pressed="false">Connection <b id="cnt-connection">0</b></button>
+              <button type="button" class="filter" data-filter="sensor" aria-pressed="false">Sensor <b id="cnt-sensor">0</b></button>
+            </div>
+            <button class="ghost-btn small" id="exportActivity" type="button" disabled>Export CSV</button>
+          </div>
+          <ol class="timeline" id="activityList" aria-live="polite"></ol>
+          <p class="timeline-empty" id="activityEmpty">No activity yet. Location updates, connection changes and sensor readings appear here as the wearable reports them.</p>
+          <p class="timeline-foot" id="activityFoot" hidden>Times marked <i class="mk-device"></i> come from the device; times marked <i class="mk-seen"></i> are when this page noticed the change.</p>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <footer class="site-footer" id="footer">
+    <div class="footer-horizon" aria-hidden="true"></div>
+    <div class="footer-grid" aria-hidden="true"></div>
+    <div class="footer-sat" aria-hidden="true"><i></i></div>
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="#home" aria-label="CareBeacon, back to the top">
+          <span class="brand-symbol" aria-hidden="true"><span></span><i></i></span>
+          <span>care<span class="brand-accent">beacon</span></span>
+        </a>
+        <p>An IoT caregiver dashboard that brings a wearable’s environment, location and connection data into one calm view.</p>
+        <div class="footer-status" id="footerStatus"><span class="status-led" id="footerLed"></span><span id="footerStatusText">Device offline</span></div>
+        <div class="footer-clock" aria-label="Signal clock"><span>Local</span><b id="clockLocal">--:--:--</b><span>UTC</span><b id="clockUtc">--:--:--</b></div>
+      </div>
+
+      <nav class="footer-col" aria-label="Project">
+        <h4>Project</h4>
+        <a href="#" data-link="about">About CareBeacon</a>
+        <a href="#" data-link="repo">GitHub repository</a>
+      </nav>
+      <nav class="footer-col" aria-label="Legal">
+        <h4>Legal</h4>
+        <a href="#" data-link="privacy">Privacy Policy</a>
+        <a href="#" data-link="terms">Terms of Use</a>
+      </nav>
+      <nav class="footer-col" aria-label="Contact">
+        <h4>Contact</h4>
+        <a href="#" data-link="contact">Get in touch</a>
+      </nav>
+    </div>
+
+    <div class="footer-bottom">
+      <span id="copyright">© CareBeacon</span>
+      <span>Prototype. Not a medical diagnostic or emergency-response system.</span>
+      <button class="fx-toggle" id="fxToggle" type="button" aria-pressed="true">Cinematic effects: <b>On</b></button>
+      <a class="to-top" href="#home">Back to Earth <span aria-hidden="true">↑</span></a>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal-backdrop" id="firebaseModal" aria-hidden="true">
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" id="closeModal" aria-label="Close">×</button>
+      <div class="modal-symbol">✳</div>
+      <div class="modal-kicker">SECURE DEVICE CONNECTION</div>
+      <h2 id="modalTitle">Connect your care space.</h2>
+      <p class="modal-description">Sign in with your caregiver Firebase account to receive live updates from <code>device_001</code>.</p>
+      <form id="loginForm">
+        <label for="emailInput">Caregiver email</label>
+        <input id="emailInput" name="email" type="email" autocomplete="username" placeholder="you@example.com" required />
+        <label for="passwordInput">Password</label>
+        <input id="passwordInput" name="password" type="password" autocomplete="current-password" placeholder="Your Firebase Auth password" required />
+        <div class="modal-error" id="loginError" aria-live="polite"></div>
+        <button class="modal-submit" type="submit" id="loginSubmit">SIGN IN & CONNECT <span>→</span></button>
+      </form>
+      <div class="modal-footnote">Your password is used only to sign in. It is not saved in this page.</div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="infoModal" aria-hidden="true">
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+      <button class="modal-close" id="closeInfo" aria-label="Close">×</button>
+      <div class="modal-kicker" id="infoKicker">CAREBEACON</div>
+      <h2 id="infoTitle">Title</h2>
+      <div class="info-body" id="infoBody"></div>
+    </section>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46.2/dist/globe.gl.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
