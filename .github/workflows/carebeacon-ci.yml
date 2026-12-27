@@ -42,6 +42,7 @@ jobs:
 
       - name: Install pinned arduino-cli (1.6.1)
         run: |
+          mkdir -p "$PWD/bin"
           curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR="$PWD/bin" sh -s 1.6.1
           echo "$PWD/bin" >> "$GITHUB_PATH"
 
