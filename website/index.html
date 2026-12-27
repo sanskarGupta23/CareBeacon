@@ -44,12 +44,26 @@
         <span>care<span class="brand-accent">beacon</span></span>
       </a>
 
-      <button class="device-status" id="connectButton" type="button" aria-label="Connect caregiver account">
-        <span class="status-led" id="statusLed"></span>
-        <span id="statusText">CONNECT DEVICE</span>
-        <span class="status-arrow" aria-hidden="true">↗</span>
-      </button>
+      <div class="topbar-actions">
+        <button class="demo-trigger" id="demoModeButton" type="button" aria-label="Open frontend-only demo mode">DEMO MODE</button>
+        <button class="device-status" id="connectButton" type="button" aria-label="Connect caregiver account">
+          <span class="status-led" id="statusLed"></span>
+          <span id="statusText">CONNECT DEVICE</span>
+          <span class="status-arrow" aria-hidden="true">↗</span>
+        </button>
+      </div>
     </header>
+
+    <div class="demo-mode-banner" id="demoModeBanner" role="status" aria-live="polite" hidden>
+      <div class="demo-banner-copy">
+        <span class="demo-banner-dot" aria-hidden="true"></span>
+        <span><strong>DEMO MODE · SIMULATED DATA</strong> — Frontend-only preview. No Firebase credentials required; nothing is written to Firebase.</span>
+      </div>
+      <div class="demo-banner-actions">
+        <button class="demo-banner-btn" id="demoToggleSource" type="button">Switch to LTE cell fallback</button>
+        <button class="demo-banner-btn exit" id="exitDemoMode" type="button">Exit demo</button>
+      </div>
+    </div>
 
     <section class="hero" id="home">
       <div class="hero-copy">
@@ -296,7 +310,7 @@
           <div>
             <p class="sec-tag">Recent activity</p>
             <h2 id="actTitle">What just changed</h2>
-            <p class="sec-note">Only real reports from the wearable. Nothing is simulated.</p>
+            <p class="sec-note" id="actSubtitle">Only real reports from the wearable. Nothing is simulated.</p>
           </div>
         </header>
 
@@ -308,11 +322,14 @@
               <button type="button" class="filter" data-filter="connection" aria-pressed="false">Connection <b id="cnt-connection">0</b></button>
               <button type="button" class="filter" data-filter="sensor" aria-pressed="false">Sensor <b id="cnt-sensor">0</b></button>
             </div>
-            <button class="ghost-btn small" id="exportActivity" type="button" disabled>Export CSV</button>
+            <div class="act-export-wrap">
+              <span class="hist-summary" id="historySummary">Stored history: 0 records</span>
+              <button class="ghost-btn small" id="exportActivity" type="button" disabled>Export CSV</button>
+            </div>
           </div>
           <ol class="timeline" id="activityList" aria-live="polite"></ol>
           <p class="timeline-empty" id="activityEmpty">No activity yet. Location updates, connection changes and sensor readings appear here as the wearable reports them.</p>
-          <p class="timeline-foot" id="activityFoot" hidden>Times marked <i class="mk-device"></i> come from the device; times marked <i class="mk-seen"></i> are when this page noticed the change.</p>
+          <p class="timeline-foot" id="activityFoot" hidden>Times marked <i class="mk-device"></i> come from the device; times marked <i class="mk-seen"></i> are when this page noticed the change. CSV export separates stored <code>LOCATION_HISTORY</code> from live <code>SESSION_TIMELINE</code> records.</p>
         </article>
       </div>
     </section>
@@ -374,7 +391,8 @@
         <div class="modal-error" id="loginError" aria-live="polite"></div>
         <button class="modal-submit" type="submit" id="loginSubmit">SIGN IN & CONNECT <span>→</span></button>
       </form>
-      <div class="modal-footnote">Your password is used only to sign in. It is not saved in this page.</div>
+      <button class="modal-demo-btn" type="button" id="modalDemoButton">TRY DEMO MODE · NO LOGIN REQUIRED <span>◎</span></button>
+      <div class="modal-footnote">Your password is used only to sign in. It is not saved in this page. Demo mode stays strictly in your browser and never writes to Firebase.</div>
     </section>
   </div>
 
