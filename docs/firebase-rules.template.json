@@ -6,20 +6,20 @@
       "device_001": {
         ".read": "auth != null && auth.uid === 'PASTE_CAREGIVER_UID_HERE'",
         "profile": {
-          ".write": "auth != null && auth.uid === '6Lkyw7jcUHc1BcxSlYlhxAYs1Sf1'"
+          ".write": "auth != null && auth.uid === 'PASTE_DEVICE_UID_HERE'"
         },
         "gps": {
-          ".write": "auth != null && auth.uid === '6Lkyw7jcUHc1BcxSlYlhxAYs1Sf1'"
+          ".write": "auth != null && auth.uid === 'PASTE_DEVICE_UID_HERE'"
         },
         "data": {
-          ".write": "auth != null && auth.uid === '6Lkyw7jcUHc1BcxSlYlhxAYs1Sf1'"
+          ".write": "auth != null && auth.uid === 'PASTE_DEVICE_UID_HERE'"
         },
         "status": {
-          ".write": "auth != null && auth.uid === '6Lkyw7jcUHc1BcxSlYlhxAYs1Sf1'"
+          ".write": "auth != null && auth.uid === 'PASTE_DEVICE_UID_HERE'"
         },
         "location_history": {
           "$entry": {
-            ".write": "auth != null && auth.uid === '6Lkyw7jcUHc1BcxSlYlhxAYs1Sf1'"
+            ".write": "auth != null && auth.uid === 'PASTE_DEVICE_UID_HERE'"
           }
         }
       }

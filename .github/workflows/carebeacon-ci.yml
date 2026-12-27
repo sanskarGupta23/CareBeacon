@@ -1,0 +1,72 @@
+name: CareBeacon CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: carebeacon-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan-and-unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4 # Note: pin to full 40-char commit SHA before enforcing strict supply-chain policy.
+
+      - name: Reject committed secrets.h
+        run: |
+          if [ -f firmware/VVM601/CareBeacon/secrets.h ]; then
+            echo "ERROR: firmware/VVM601/CareBeacon/secrets.h must never be committed."
+            exit 1
+          fi
+
+      - name: Run secret pattern scanner
+        run: python3 scripts/check_secrets.py
+
+      - name: Build and run host-side C++ parser unit tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -Itests tests/test_parsers.cpp -o /tmp/test_parsers
+          /tmp/test_parsers
+
+  esp32s3-compile-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4 # Note: pin to full 40-char commit SHA before enforcing strict supply-chain policy.
+
+      - name: Install pinned arduino-cli (1.6.1)
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR="$PWD/bin" sh -s 1.6.1
+          echo "$PWD/bin" >> "$GITHUB_PATH"
+
+      - name: Install pinned ESP32-S3 core and libraries
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.12
+          arduino-cli lib install \
+            "ArduinoJson@7.4.3" \
+            "U8g2@2.36.19" \
+            "DHT sensor library@1.4.7" \
+            "Adafruit Unified Sensor@1.2.0"
+
+      - name: Compile CareBeacon.ino in isolated temp dir with placeholder secrets.example.h
+        run: |
+          BUILD_DIR="$RUNNER_TEMP/cb_build/CareBeacon"
+          mkdir -p "$BUILD_DIR"
+          cp firmware/VVM601/CareBeacon/CareBeacon.ino "$BUILD_DIR/"
+          cp firmware/VVM601/CareBeacon/cb_parsers.h "$BUILD_DIR/"
+          cp firmware/VVM601/CareBeacon/secrets.example.h "$BUILD_DIR/secrets.h"
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi \
+            --warnings default \
+            "$BUILD_DIR"
+
+      - name: Cleanup isolated temp build dir
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/cb_build"

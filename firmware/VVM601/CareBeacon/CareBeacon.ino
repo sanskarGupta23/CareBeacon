@@ -22,6 +22,24 @@
 #include <ArduinoJson.h>
 #include <math.h>
 #include "secrets.h"
+#include "cb_parsers.h"
+
+// Backwards-compatible fail-closed defaults if an older local secrets.h omits these.
+#ifndef ALLOW_INSECURE_TLS_DEV
+  #define ALLOW_INSECURE_TLS_DEV 0
+#endif
+#ifndef CA_CERT_UFS_PATH
+  #define CA_CERT_UFS_PATH "UFS:carebeacon-root.pem"
+#endif
+#ifndef FIREBASE_RTD_HOST
+  #define FIREBASE_RTD_HOST "PASTE_FIREBASE_RTDB_HOST_HERE"
+#endif
+#ifndef HISTORY_RETENTION_DAYS
+  #define HISTORY_RETENTION_DAYS 14
+#endif
+#ifndef HISTORY_MAX_ENTRIES
+  #define HISTORY_MAX_ENTRIES 500
+#endif
 
 #if ENABLE_OLED
   #include <Wire.h>
@@ -58,8 +76,7 @@ static const char FIREBASE_AUTH_URL[] =
   "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=";
 static const char FIREBASE_REFRESH_URL[] =
   "https://securetoken.googleapis.com/v1/token?key=";
-static const char FIREBASE_RTD_HOST[] =
-  "YOUR_PROJECT_ID-default-rtdb.YOUR_REGION.firebasedatabase.app";
+// FIREBASE_RTD_HOST is supplied by local secrets.h (fail-closed placeholder default above).
 // Current Unwired Labs Geolocation API v2 endpoint (Asia-Pacific region).
 static const char UNWIREDLABS_URL[] = "https://ap1.unwiredlabs.com/v2/process";
 static const char APN[] = "JioNet";
@@ -77,20 +94,13 @@ struct LocationFix {
   uint32_t fixAt = 0;
 };
 
-struct CellInfo {
-  uint32_t tac = 0;
-  uint32_t cid = 0;
-  int pci = -1;
-  int rsrp = -999;
-  int mcc = -1;
-  int mnc = -1;
-  bool serving = false;
-};
+using CellInfo = CbCellInfo;
 
 String firebaseIdToken;
 String firebaseRefreshToken;
 uint32_t firebaseTokenExpiryMs = 0;
 bool firebaseAuthenticated = false;
+bool tlsConfiguredOk = false;
 bool modemReady = false;
 bool simReady = false;
 bool networkRegistered = false;
@@ -142,10 +152,8 @@ static bool hasError(const String &s) {
   return s.indexOf("\r\nERROR\r\n") >= 0 || s.indexOf("+CME ERROR:") >= 0 ||
          s.indexOf("+CMS ERROR:") >= 0;
 }
-static String trimCopy(String s) { s.trim(); return s; }
-static bool isPlaceholder(const char *s) {
-  return !s || !*s || String(s).startsWith("PASTE_");
-}
+static String trimCopy(String s) { return cbTrimCopy(s); }
+static bool isPlaceholder(const char *s) { return cbIsPlaceholder(s); }
 static String jsonEscape(const String &in) {
   String out; out.reserve(in.length() + 8);
   for (size_t i = 0; i < in.length(); ++i) {
@@ -169,26 +177,8 @@ static String urlEncode(const String &s) {
   }
   return out;
 }
-static uint32_t parseHex(const String &value) {
-  String v = value; v.trim();
-  if (!v.length() || v == "-") return 0;
-  return (uint32_t)strtoul(v.c_str(), nullptr, 16);
-}
-
-// Quote-aware CSV parser for modem lines containing quoted cell type/radio.
-static int splitCsv(const String &line, String *out, int maxFields) {
-  int count = 0; String token; bool quoted = false;
-  for (size_t i = 0; i < line.length(); ++i) {
-    char c = line[i];
-    if (c == '"') { quoted = !quoted; continue; }
-    if (c == ',' && !quoted) {
-      if (count < maxFields) out[count++] = trimCopy(token);
-      token = "";
-    } else token += c;
-  }
-  if (count < maxFields) out[count++] = trimCopy(token);
-  return count;
-}
+static uint32_t parseHex(const String &value) { return cbParseHex(value); }
+static int splitCsv(const String &line, String *out, int maxFields) { return cbSplitCsv(line, out, maxFields); }
 
 // ------------------------------------------------------
 // Modem AT command transport
@@ -309,25 +299,49 @@ static bool activatePdp() {
 // Quectel HTTP(S) transport
 // ------------------------------------------------------
 static bool configureHttpTls() {
+  tlsConfiguredOk = false;
   bool ok = true;
   ok &= isFinalOK(sendAT("AT+QHTTPCFG=\"contextid\",1"));
   ok &= isFinalOK(sendAT("AT+QHTTPCFG=\"sslctxid\",1"));
   ok &= isFinalOK(sendAT("AT+QHTTPCFG=\"requestheader\",0"));
   ok &= isFinalOK(sendAT("AT+QHTTPCFG=\"responseheader\",0"));
   ok &= isFinalOK(sendAT("AT+QSSLCFG=\"sslversion\",1,3")); // TLS 1.2 on EC200U firmware.
+  // Keep 0xFFFF: standard documented EC200U setting to negotiate firmware-supported suites.
+  // Do not narrow without testing against the exact deployed EC200U firmware revision.
   ok &= isFinalOK(sendAT("AT+QSSLCFG=\"ciphersuite\",1,0xFFFF"));
-  sendAT("AT+QSSLCFG=\"sni\",1,1", 4000);
+  bool sniOk = isFinalOK(sendAT("AT+QSSLCFG=\"sni\",1,1", 4000));
 #if TLS_VERIFY_SERVER
-  ok &= isFinalOK(sendAT("AT+QSSLCFG=\"cacert\",1,\"UFS:carebeacon-root.pem\""));
-  ok &= isFinalOK(sendAT("AT+QSSLCFG=\"seclevel\",1,1")); // Server certificate verification.
-#else
-  if (!DEMO_MODE) {
-    Serial.println("Refusing insecure TLS: DEMO_MODE must be true when TLS_VERIFY_SERVER is false.");
+  if (!sniOk) {
+    Serial.println("TLS FAIL-CLOSED: SNI configuration rejected by modem.");
     return false;
   }
-  Serial.println("WARNING: DEMO TLS MODE - encrypted session without server certificate validation.");
+  if (isPlaceholder(CA_CERT_UFS_PATH)) {
+    Serial.println("TLS FAIL-CLOSED: CA_CERT_UFS_PATH is missing or a placeholder.");
+    return false;
+  }
+  String caCmd = String("AT+QSSLCFG=\"cacert\",1,\"") + CA_CERT_UFS_PATH + "\"";
+  ok &= isFinalOK(sendAT(caCmd));
+  ok &= isFinalOK(sendAT("AT+QSSLCFG=\"seclevel\",1,1")); // Server certificate verification.
+  if (!ok) {
+    Serial.println("TLS FAIL-CLOSED: CA certificate or seclevel=1 configuration failed.");
+  }
+#else
+  if (!sniOk) {
+    Serial.println("WARNING: SNI configuration failed or unsupported by this modem firmware.");
+  }
+  // DEMO_MODE alone MUST NOT authorize insecure TLS; require explicit opt-in flag too.
+  if (!(DEMO_MODE && ALLOW_INSECURE_TLS_DEV)) {
+    Serial.println("TLS FAIL-CLOSED: Refusing insecure TLS. Enable BOTH DEMO_MODE=1 and ALLOW_INSECURE_TLS_DEV=1 for disposable dev tests only.");
+    return false;
+  }
+  Serial.println("==================================================================");
+  Serial.println("WARNING: INSECURE TLS DEV MODE ACTIVE (seclevel=0).");
+  Serial.println("Server certificates are NOT verified. Use ONLY disposable test");
+  Serial.println("credentials and dummy data — NEVER real accounts or locations.");
+  Serial.println("==================================================================");
   ok &= isFinalOK(sendAT("AT+QSSLCFG=\"seclevel\",1,0"));
 #endif
+  tlsConfiguredOk = ok;
   return ok;
 }
 
@@ -406,10 +420,21 @@ static HttpResult httpBodyRequest(const String &url, const String &body, bool po
 // ------------------------------------------------------
 // Firebase authentication and RTDB
 // ------------------------------------------------------
+static uint32_t computeTokenExpiryMs(uint32_t expiresSec) {
+  const uint32_t ttlMs = expiresSec * 1000UL;
+  const uint32_t earlyMs = (ttlMs > TOKEN_REFRESH_EARLY_MS) ? TOKEN_REFRESH_EARLY_MS : (ttlMs / 2UL);
+  return millis() + (ttlMs > earlyMs ? (ttlMs - earlyMs) : 60000UL);
+}
+
 static bool firebaseSignIn() {
   firebaseAuthenticated = false;
-  if (isPlaceholder(FIREBASE_API_KEY) || isPlaceholder(DEVICE_AUTH_EMAIL) || isPlaceholder(DEVICE_AUTH_PASSWORD)) {
-    Serial.println("Fill FIREBASE_API_KEY, DEVICE_AUTH_EMAIL and DEVICE_AUTH_PASSWORD in secrets.h.");
+  if (!tlsConfiguredOk) {
+    Serial.println("Firebase sign-in refused: TLS is not safely configured.");
+    return false;
+  }
+  if (isPlaceholder(FIREBASE_API_KEY) || isPlaceholder(DEVICE_AUTH_EMAIL) ||
+      isPlaceholder(DEVICE_AUTH_PASSWORD) || isPlaceholder(EXPECTED_DEVICE_UID)) {
+    Serial.println("Fill FIREBASE_API_KEY, DEVICE_AUTH_EMAIL, DEVICE_AUTH_PASSWORD and EXPECTED_DEVICE_UID in secrets.h.");
     return false;
   }
   StaticJsonDocument<768> req;
@@ -420,7 +445,7 @@ static bool firebaseSignIn() {
   String url = String(FIREBASE_AUTH_URL) + FIREBASE_API_KEY;
   HttpResult r = httpBodyRequest(url, body, true, false);
   if (!r.transportOk || r.status != 200) {
-    Serial.printf("Firebase sign-in failed. HTTP=%d modem response=%s\n", r.status, r.urc.c_str());
+    Serial.printf("Firebase sign-in failed. HTTP=%d\n", r.status);
     return false;
   }
   StaticJsonDocument<4096> doc;
@@ -428,20 +453,30 @@ static bool firebaseSignIn() {
   if (err) { Serial.printf("Firebase Auth JSON parse failed: %s\n", err.c_str()); return false; }
   String uid = doc["localId"] | "";
   if (uid != EXPECTED_DEVICE_UID) {
-    Serial.printf("UID mismatch. Expected %s, got %s. Refusing RTDB write.\n", EXPECTED_DEVICE_UID, uid.c_str());
+    Serial.println("Firebase UID mismatch. Refusing RTDB write.");
     return false;
   }
   firebaseIdToken = doc["idToken"] | "";
   firebaseRefreshToken = doc["refreshToken"] | "";
   const char *expiresText = doc["expiresIn"] | "3600";
   uint32_t expiresSec = (uint32_t)strtoul(expiresText, nullptr, 10);
-  firebaseTokenExpiryMs = millis() + (expiresSec > 60 ? (expiresSec - 60) * 1000UL : 300000UL);
+  firebaseTokenExpiryMs = computeTokenExpiryMs(expiresSec > 0 ? expiresSec : 3600UL);
   firebaseAuthenticated = firebaseIdToken.length() > 100;
   Serial.println(firebaseAuthenticated ? "Firebase device account authenticated; UID verified." : "Firebase ID token missing.");
   return firebaseAuthenticated;
 }
 
 static bool firebaseRefresh() {
+  if (!tlsConfiguredOk) {
+    Serial.println("Firebase refresh refused: TLS is not safely configured.");
+    return false;
+  }
+  if (isPlaceholder(FIREBASE_API_KEY) || isPlaceholder(EXPECTED_DEVICE_UID)) {
+    firebaseAuthenticated = false;
+    firebaseIdToken = "";
+    Serial.println("Firebase refresh refused: missing/placeholder API key or device UID.");
+    return false;
+  }
   if (firebaseRefreshToken.length() == 0) return firebaseSignIn();
   String body = "grant_type=refresh_token&refresh_token=" + urlEncode(firebaseRefreshToken);
   String url = String(FIREBASE_REFRESH_URL) + FIREBASE_API_KEY;
@@ -449,35 +484,69 @@ static bool firebaseRefresh() {
   if (!r.transportOk || r.status != 200) {
     Serial.printf("Firebase token refresh failed (HTTP %d); re-authenticating.\n", r.status);
     firebaseAuthenticated = false;
+    firebaseIdToken = "";
     return firebaseSignIn();
   }
   StaticJsonDocument<4096> doc;
-  if (deserializeJson(doc, r.body)) { firebaseAuthenticated = false; return false; }
+  if (deserializeJson(doc, r.body)) {
+    firebaseAuthenticated = false;
+    firebaseIdToken = "";
+    return false;
+  }
   String uid = doc["user_id"] | "";
-  if (uid != EXPECTED_DEVICE_UID) { Serial.println("UID mismatch during refresh."); return false; }
+  if (uid != EXPECTED_DEVICE_UID) {
+    firebaseAuthenticated = false;
+    firebaseIdToken = "";
+    Serial.println("UID mismatch during refresh.");
+    return false;
+  }
   firebaseIdToken = doc["id_token"] | "";
   String newRefresh = doc["refresh_token"] | "";
   if (newRefresh.length()) firebaseRefreshToken = newRefresh;
   const char *expiresText = doc["expires_in"] | "3600";
   uint32_t expiresSec = (uint32_t)strtoul(expiresText, nullptr, 10);
-  firebaseTokenExpiryMs = millis() + (expiresSec > 60 ? (expiresSec - 60) * 1000UL : 300000UL);
+  firebaseTokenExpiryMs = computeTokenExpiryMs(expiresSec > 0 ? expiresSec : 3600UL);
   firebaseAuthenticated = firebaseIdToken.length() > 100;
   return firebaseAuthenticated;
 }
 
 static bool ensureFirebaseAuth() {
+  if (!tlsConfiguredOk) return false;
   if (!firebaseAuthenticated) return firebaseSignIn();
   if ((int32_t)(millis() - firebaseTokenExpiryMs) >= 0) return firebaseRefresh();
   return true;
 }
 
+// Bounded single refresh/retry on HTTP 401; never logs tokens or response bodies.
 static bool firebasePut(const String &path, const String &json) {
-  if (!ensureFirebaseAuth()) return false;
-  String url = String("https://") + FIREBASE_RTD_HOST + path + ".json?auth=" + firebaseIdToken + "&print=silent";
-  HttpResult r = httpBodyRequest(url, json, false, false);
-  bool ok = r.transportOk && (r.status == 200 || r.status == 204);
-  Serial.printf("RTDB PUT %s -> HTTP %d (%s)\n", path.c_str(), r.status, ok ? "OK" : "FAILED");
-  return ok;
+  if (isPlaceholder(FIREBASE_RTD_HOST)) {
+    Serial.println("RTDB PUT refused: FIREBASE_RTD_HOST is missing or a placeholder in secrets.h.");
+    return false;
+  }
+  bool retriedAfter401 = false;
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    if (!ensureFirebaseAuth()) return false;
+    String url = String("https://") + FIREBASE_RTD_HOST + path + ".json?auth=" + firebaseIdToken + "&print=silent";
+    HttpResult r = httpBodyRequest(url, json, false, false);
+    bool ok = r.transportOk && (r.status == 200 || r.status == 204);
+    if (ok) {
+      Serial.printf("RTDB PUT %s -> HTTP %d (OK)\n", path.c_str(), r.status);
+      return true;
+    }
+    if (r.transportOk && r.status == 401) {
+      firebaseAuthenticated = false;
+      firebaseIdToken = "";
+      if (!retriedAfter401 && attempt == 0) {
+        retriedAfter401 = true;
+        Serial.printf("RTDB PUT %s -> HTTP 401; attempting one token refresh & retry.\n", path.c_str());
+        if (!firebaseRefresh()) return false;
+        continue;
+      }
+    }
+    Serial.printf("RTDB PUT %s -> HTTP %d (FAILED)\n", path.c_str(), r.status);
+    return false;
+  }
+  return false;
 }
 
 static String firebaseTimestampJson(const String &field = "timestamp") {
@@ -557,9 +626,14 @@ static bool uploadLocation(const LocationFix &fix) {
   String body; serializeJson(doc, body);
   bool ok = firebasePut("/devices/device_001/gps", body);
   if (ok) {
+    // FUTURE POLICY TARGET ONLY — NOT functioning automatic retention.
+    // On-device code does NOT enforce HISTORY_RETENTION_DAYS / HISTORY_MAX_ENTRIES or delete records.
     String key = String("e_") + String(esp_random(), HEX) + String(millis(), HEX);
     String historyPath = String("/devices/device_001/location_history/") + key;
-    firebasePut(historyPath, body);
+    if (!firebasePut(historyPath, body)) {
+      lastError = "Location history write failed";
+      Serial.printf("WARNING: %s (%s)\n", lastError.c_str(), historyPath.c_str());
+    }
   }
   return ok;
 }
@@ -603,21 +677,11 @@ static bool readGnssFix(LocationFix &fix) {
 #else
   if (!gnssStarted) return false;
   String r = sendAT("AT+QGPSLOC=2", 7000);
-  int p = r.indexOf("+QGPSLOC:");
-  if (p < 0 || r.indexOf("ERROR") >= 0) return false;
-  int lineEnd = r.indexOf('\n', p);
-  String payload = r.substring(r.indexOf(':', p) + 1, lineEnd < 0 ? r.length() : lineEnd);
-  String fields[16]; int count = splitCsv(payload, fields, 16);
-  if (count < 11) return false;
-  double lat = fields[1].toDouble();
-  double lon = fields[2].toDouble();
-  double hdop = fields[3].toDouble();
-  int fixType = fields[5].toInt();
-  int satellites = fields[10].toInt();
-  if (!isfinite(lat) || !isfinite(lon) || fabs(lat) > 90 || fabs(lon) > 180 || fixType < 2) return false;
+  CbGnssParsed parsed = cbParseGnssLoc(r);
+  if (!parsed.valid) return false;
   fix.valid = true;
-  fix.lat = lat; fix.lon = lon;
-  fix.hdop = isfinite(hdop) ? hdop : NAN;
+  fix.lat = parsed.lat; fix.lon = parsed.lon;
+  fix.hdop = parsed.hdop;
   // EC200U reports HDOP, not a guaranteed metre accuracy. Keep accuracy unset.
   fix.accuracyM = NAN;
   fix.source = "GNSS";
@@ -625,7 +689,7 @@ static bool readGnssFix(LocationFix &fix) {
   fix.fallback = "";
   fix.fixAt = millis();
   lastGnssFixMs = fix.fixAt;
-  Serial.printf("GNSS fix: %.6f, %.6f | HDOP %.1f | fix %d | satellites %d\n", lat, lon, hdop, fixType, satellites);
+  Serial.printf("GNSS fix: %.6f, %.6f | HDOP %.1f | fix %d | satellites %d\n", parsed.lat, parsed.lon, parsed.hdop, parsed.fixType, parsed.satellites);
   return true;
 #endif
 }
@@ -634,39 +698,7 @@ static bool readGnssFix(LocationFix &fix) {
 // LTE cell information -> Unwired Labs location API
 // ------------------------------------------------------
 static int parseCellInfo(const String &raw, CellInfo *cells, int maxCells, int &mcc, int &mnc) {
-  int count = 0;
-  int pos = 0;
-  while (pos < (int)raw.length() && count < maxCells) {
-    int q = raw.indexOf("+QCELLINFO:", pos);
-    if (q < 0) break;
-    int e = raw.indexOf('\n', q);
-    String line = trimCopy(raw.substring(q + 11, e < 0 ? raw.length() : e));
-    pos = e < 0 ? raw.length() : e + 1;
-    String f[20]; int n = splitCsv(line, f, 20);
-    if (n < 13 || !f[1].equalsIgnoreCase("LTE")) continue;
-    bool serving = f[0].indexOf("servingcell") >= 0;
-    CellInfo c;
-    c.serving = serving;
-    c.mcc = f[2].toInt();
-    c.mnc = f[3].toInt();
-    c.tac = parseHex(f[4]);
-    c.cid = parseHex(f[5]);
-    c.pci = f[6].toInt();
-    c.rsrp = (f[10] == "-") ? -999 : f[10].toInt();
-    if (c.cid == 0 || c.mcc < 0 || c.mnc < 0 || c.tac > 65535 || c.pci < 0 || c.pci > 503) continue;
-    if (count == 0 || serving) { mcc = c.mcc; mnc = c.mnc; }
-    if (serving && count > 0) {
-      // Insert the serving cell at index 0; neighbours follow it.
-      for (int k = count; k > 0; --k) cells[k] = cells[k - 1];
-      cells[0] = c;
-      ++count;
-    } else {
-      cells[count++] = c;
-    }
-  }
-  // Keep serving cell first; if no serving record, do not call API.
-  if (count > 0 && !cells[0].serving) return 0;
-  return count;
+  return cbParseCellInfo(raw, cells, maxCells, mcc, mnc);
 }
 
 static bool locateByCellTowers(LocationFix &fix) {

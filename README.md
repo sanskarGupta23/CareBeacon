@@ -69,6 +69,9 @@ Planned hardware components:
 
 ```text
 CareBeacon/
+├── .github/
+│   └── workflows/
+│       └── carebeacon-ci.yml
 ├── assets/
 │   ├── banner-dark.svg
 │   └── banner-light.svg
@@ -79,7 +82,13 @@ CareBeacon/
 │   └── VVM601/
 │       └── CareBeacon/
 │           ├── CareBeacon.ino
+│           ├── cb_parsers.h
 │           └── secrets.example.h
+├── scripts/
+│   └── check_secrets.py
+├── tests/
+│   ├── mock_arduino.h
+│   └── test_parsers.cpp
 ├── website/
 │   └── index.html
 ├── .gitignore
@@ -92,8 +101,7 @@ CareBeacon/
 
 1. **Configure local secrets (never committed):**
    - Copy `firmware/VVM601/CareBeacon/secrets.example.h` → `firmware/VVM601/CareBeacon/secrets.h`.
-   - Fill in your Firebase Web API key, device auth email/password, Unwired Labs API token, and wearer profile placeholders **locally**.
-   - In `CareBeacon.ino`, replace `FIREBASE_RTD_HOST` with your own Firebase Realtime Database hostname.
+   - Fill in `FIREBASE_API_KEY`, `FIREBASE_RTD_HOST`, `DEVICE_AUTH_EMAIL`, `DEVICE_AUTH_PASSWORD`, `EXPECTED_DEVICE_UID`, `UNWIREDLABS_API_TOKEN`, and wearer profile placeholders **locally** inside `secrets.h`.
 2. **Install Arduino libraries:**
    - `ArduinoJson` (Benoit Blanchon)
    - `U8g2` (olikraus) — *only when OLED is connected*
@@ -101,14 +109,22 @@ CareBeacon/
 3. **Flash via Arduino IDE:**
    - Board: `ESP32S3 Dev Module` · USB CDC On Boot: `Enabled` · Flash: `16MB` · PSRAM: `OPI PSRAM` · Serial Monitor: `115200`
 4. **Apply Firebase RTDB rules:**
-   - Use `docs/firebase-rules.template.json` after replacing `PASTE_CAREGIVER_UID_HERE` with your caregiver Auth UID.
+   - Use `docs/firebase-rules.template.json` after replacing **both** `PASTE_CAREGIVER_UID_HERE` (read-only dashboard account) and `PASTE_DEVICE_UID_HERE` (write-only wearable device account).
 
 ---
 
 ## Security & Scope Notes
 
-- Default demo configuration uses `DEMO_MODE=1`, dummy sensor readings, and `TLS_VERIFY_SERVER=0` (encrypted, **without** certificate verification). **Do not send real personal or location data in demo mode.**
-- Before real-world testing, enable `TLS_VERIFY_SERVER=1`, upload a trusted root CA (`UFS:carebeacon-root.pem`), and rotate any demo geolocation token.
+- **Fail-closed TLS defaults:** `secrets.example.h` defaults to `TLS_VERIFY_SERVER=1`, `ALLOW_INSECURE_TLS_DEV=0`, and `CA_CERT_UFS_PATH="UFS:carebeacon-root.pem"`. `DEMO_MODE=1` alone does **not** authorize insecure TLS.
+- **Explicit insecure dev opt-in:** Dummy-data USB testing without an uploaded CA certificate requires setting `TLS_VERIFY_SERVER=0`, `ALLOW_INSECURE_TLS_DEV=1`, **and** `DEMO_MODE=1` in local `secrets.h` — use **disposable test credentials and dummy data only**, never real accounts or locations.
+- **Hardware TLS status:** Server-verified TLS has **not** yet been validated on hardware because no CA certificate has been uploaded to the EC200U UFS yet. `AT+QSSLCFG="ciphersuite",1,0xFFFF` is retained unchanged as the documented EC200U default pending firmware revision testing.
+- **Device UID vs Caregiver UID:** `EXPECTED_DEVICE_UID` (`.write` rules) identifies the dedicated wearable device Auth account; `PASTE_CAREGIVER_UID_HERE` (`.read` rules only) identifies the separate caregiver dashboard account.
+- **Auth & logging hygiene:** `firebasePut()` performs at most **one** bounded HTTP `401` token refresh/retry, clears token state on failure/mismatch, and never logs tokens, passwords, or raw response bodies.
+- **Location history retention (future policy targets only — not implemented):** `HISTORY_RETENTION_DAYS=14` and `HISTORY_MAX_ENTRIES=500` in `secrets.example.h` are planning targets only; firmware does **not** automatically enforce limits or delete RTDB records.
+- **CI & local verification:**
+  - Secret scanner (redacts all values): `python3 scripts/check_secrets.py`
+  - Host-side C++ parser unit tests (`37` assertions): `g++ -std=c++17 -Wall -Wextra -Werror -Itests tests/test_parsers.cpp -o /tmp/test_parsers && /tmp/test_parsers`
+  - Automated on push/PR via `.github/workflows/carebeacon-ci.yml` (rejects committed `secrets.h`, runs scanner + parser tests, and compiles with pinned `arduino-cli 1.6.1` + `esp32:esp32@3.3.12`).
 - `secrets.h` is strictly excluded via `.gitignore`.
 - **Not a medical diagnostic or emergency-response device.**
 
@@ -118,6 +134,7 @@ CareBeacon/
 
 - [x] VVM601 firmware USB development build & Jio LTE registration
 - [x] Initial Firebase RTDB schema, auth flow & dashboard HTML
+- [x] Phase 1A Security Baseline (fail-closed TLS, placeholder hygiene, parser unit tests, secret scanner & pinned ESP32-S3 CI)
 - [ ] Add `website/styles.css`, `website/app.js`, and setup/test docs
 - [ ] Complete hardware assembly (headers, SH1106 OLED, DHT22, 18650 + BMS power)
 - [ ] Run and log end-to-end GNSS, Unwired Labs, Firebase RTDB, and TLS verification tests
